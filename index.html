@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>INS Monitor · EnsembleData</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #090909;
+    --surface: #101010;
+    --surface2: #161616;
+    --border: #1e1e1e;
+    --accent: #ff2d55;
+    --accent2: #ff9f0a;
+    --green: #30d158;
+    --blue: #0a84ff;
+    --text: #f0f0f0;
+    --muted: #4a4a4a;
+    --muted2: #888;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,45,85,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,45,85,0.025) 1px, transparent 1px);
+    background-size: 44px 44px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 36px 24px 80px;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 40px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo { display: flex; align-items: center; gap: 12px; }
+
+  .logo-mark {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, #f9a825, #ff2d55, #9c27b0);
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+
+  .logo h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 20px; letter-spacing: -0.5px;
+  }
+  .logo h1 span { color: var(--accent); }
+
+  .hd-right { display: flex; align-items: center; gap: 14px; }
+
+  .live-dot {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: var(--muted2);
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green); animation: blink 2s infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.25} }
+
+  /* ── Setup Banner ── */
+  .setup-banner {
+    background: linear-gradient(135deg, rgba(10,132,255,.08), rgba(255,45,85,.05));
+    border: 1px solid rgba(10,132,255,.2);
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-bottom: 28px;
+  }
+  .setup-banner h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px; font-weight: 700;
+    color: var(--blue); margin-bottom: 10px;
+  }
+  .setup-steps { list-style: none; }
+  .setup-steps li {
+    font-size: 12px; color: var(--muted2); line-height: 1.8;
+    display: flex; align-items: baseline; gap: 8px;
+  }
+  .setup-steps li span.num {
+    color: var(--accent); font-weight: 700; min-width: 16px;
+  }
+  .setup-steps a { color: var(--blue); text-decoration: none; }
+  .setup-steps a:hover { text-decoration: underline; }
+  .setup-steps code {
+    background: rgba(255,255,255,.05);
+    padding: 1px 6px; border-radius: 4px;
+    font-size: 11px; color: var(--accent2);
+  }
+
+  /* ── API Key Input ── */
+  .api-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .api-label { font-size: 11px; color: var(--muted2); white-space: nowrap; letter-spacing: 1px; text-transform: uppercase; }
+
+  input, select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  input:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--muted); }
+
+  #api-key-input { flex: 1; letter-spacing: 1px; }
+
+  .key-status {
+    font-size: 11px; white-space: nowrap;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .key-status.ok { color: var(--green); }
+  .key-status.err { color: var(--accent); }
+  .key-status.idle { color: var(--muted); }
+
+  /* ── Account Section ── */
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-bottom: 20px;
+  }
+  .section-title {
+    font-size: 10px; letter-spacing: 2px;
+    color: var(--accent); text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .add-row { display: flex; gap: 10px; }
+  #account-input { flex: 1; }
+
+  .btn {
+    background: var(--accent);
+    color: #fff; border: none;
+    border-radius: 9px;
+    padding: 10px 22px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px; cursor: pointer;
+    transition: all .18s; white-space: nowrap;
+  }
+  .btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .btn:active { transform: none; }
+
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted2);
+  }
+  .btn-outline:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    filter: none;
+  }
+
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+  .tag {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 5px 14px; font-size: 13px;
+    animation: pop .2s ease;
+  }
+  @keyframes pop { from{opacity:0;transform:scale(.85)} to{opacity:1;transform:scale(1)} }
+
+  .tag-av {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 700;
+  }
+  .tag-rm {
+    cursor: pointer; color: var(--muted); font-size: 16px; line-height: 1;
+    transition: color .15s;
+  }
+  .tag-rm:hover { color: var(--accent); }
+
+  .tag-loading { opacity: .5; }
+
+  /* ── Controls ── */
+  .controls {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .ctrl-l { display: flex; align-items: center; gap: 10px; }
+  .ctrl-lbl { font-size: 12px; color: var(--muted2); }
+  select { font-size: 12px; padding: 7px 11px; }
+
+  .last-refresh { font-size: 11px; color: var(--muted); }
+
+  /* ── Filter Tabs ── */
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+  .tab {
+    padding: 5px 16px; border-radius: 100px;
+    font-size: 12px; cursor: pointer;
+    border: 1px solid var(--border); color: var(--muted2);
+    background: transparent; font-family: 'DM Mono', monospace;
+    transition: all .18s;
+  }
+  .tab.active, .tab:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Feed ── */
+  .feed-hd {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .feed-hd-title { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; }
+  .feed-count {
+    font-size: 11px; color: var(--muted2);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px; padding: 3px 12px;
+  }
+
+  .feed { display: grid; gap: 14px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: grid;
+    grid-template-columns: 46px 1fr auto;
+    gap: 14px; align-items: start;
+    transition: border-color .2s, transform .2s;
+    cursor: pointer;
+    animation: cardIn .25s ease;
+    text-decoration: none; color: inherit;
+  }
+  @keyframes cardIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .card:hover { border-color: #282828; transform: translateY(-2px); }
+  .card.is-new { border-left: 3px solid var(--accent); }
+
+  .av {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 800;
+    font-family: 'Syne', sans-serif;
+    flex-shrink: 0; position: relative;
+  }
+  .av::after {
+    content: '';
+    position: absolute; inset: -2px;
+    border-radius: 50%;
+    background: linear-gradient(135deg,#f9a825,#ff2d55,#9c27b0);
+    z-index: -1;
+  }
+
+  .card-meta {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 7px;
+    flex-wrap: wrap;
+  }
+  .card-user { font-weight: 500; font-size: 14px; }
+
+  .badge {
+    font-size: 10px; padding: 2px 8px;
+    border-radius: 100px; letter-spacing: .8px; text-transform: uppercase;
+  }
+  .b-new { background: var(--accent); color: #fff; }
+  .b-video { background: rgba(48,209,88,.15); color: var(--green); }
+  .b-image { background: rgba(10,132,255,.15); color: var(--blue); }
+  .b-carousel { background: rgba(255,159,10,.15); color: var(--accent2); }
+
+  .card-caption {
+    font-size: 13px; color: #999; line-height: 1.55;
+    margin-bottom: 10px;
+    display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  .card-stats { display: flex; gap: 16px; font-size: 12px; color: var(--muted2); }
+  .card-stats span { display: flex; align-items: center; gap: 4px; }
+
+  .card-thumb {
+    width: 72px; height: 72px;
+    border-radius: 8px; object-fit: cover;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .card-thumb-ph {
+    width: 72px; height: 72px;
+    border-radius: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+  }
+
+  .card-time { font-size: 11px; color: var(--muted); }
+
+  /* ── Empty / Error ── */
+  .empty {
+    text-align: center; padding: 70px 24px;
+    color: var(--muted2);
+  }
+  .empty-icon { font-size: 46px; margin-bottom: 14px; opacity: .3; }
+  .empty h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 17px; color: #2e2e2e; margin-bottom: 6px;
+  }
+  .empty p { font-size: 12px; line-height: 1.6; }
+
+  .error-box {
+    background: rgba(255,45,85,.06);
+    border: 1px solid rgba(255,45,85,.2);
+    border-radius: 12px;
+    padding: 16px 20px;
+    font-size: 12px; color: #ccc;
+    margin-bottom: 16px; line-height: 1.7;
+  }
+  .error-box strong { color: var(--accent); }
+  .error-box a { color: var(--blue); }
+
+  /* ── Spinner ── */
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to{transform:rotate(360deg)} }
+
+  /* scrollbar */
+  ::-webkit-scrollbar{width:4px}
+  ::-webkit-scrollbar-track{background:var(--bg)}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-mark">📸</div>
+      <h1>INS<span>Monitor</span></h1>
+    </div>
+    <div class="hd-right">
+      <div class="live-dot">
+        <div class="dot"></div>
+        <span id="status-text">就绪</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Setup Guide -->
+  <div class="setup-banner">
+    <h3>🚀 接入 EnsembleData 真实数据 — 快速开始</h3>
+    <ol class="setup-steps">
+      <li><span class="num">1.</span> 前往 <a href="https://dashboard.ensembledata.com/register" target="_blank">ensembledata.com/register</a> 免费注册账号</li>
+      <li><span class="num">2.</span> 验证邮箱后，在 Dashboard 左上角复制 <code>API Token</code></li>
+      <li><span class="num">3.</span> 将 Token 粘贴到下方输入框，即可开始监控真实账号动态</li>
+      <li><span class="num">⚠</span> 若出现 CORS 错误，说明浏览器跨域拦截。需通过 <a href="#cors-tip">代理解决</a>（见下方提示）</li>
+    </ol>
+  </div>
+
+  <!-- API Key -->
+  <div class="api-row">
+    <span class="api-label">API Token</span>
+    <input type="password" id="api-key-input" placeholder="粘贴你的 EnsembleData Token…" oninput="onKeyInput()" />
+    <div class="key-status idle" id="key-status">● 未配置</div>
+  </div>
+
+  <!-- Accounts -->
+  <div class="section">
+    <div class="section-title">// 监控账号</div>
+    <div class="add-row">
+      <input type="text" id="account-input" placeholder="输入 Instagram 用户名（如 natgeo）" />
+      <button class="btn" onclick="addAccount()">+ 添加</button>
+      <button class="btn btn-outline" onclick="refreshAll()">⟳ 刷新全部</button>
+    </div>
+    <div class="tags" id="tags"></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="ctrl-l">
+      <span class="ctrl-lbl">自动刷新：</span>
+      <select id="interval-sel" onchange="updateInterval()">
+        <option value="0">手动</option>
+        <option value="300" selected>5 分钟</option>
+        <option value="900">15 分钟</option>
+        <option value="1800">30 分钟</option>
+        <option value="3600">1 小时</option>
+      </select>
+    </div>
+    <span class="last-refresh" id="last-refresh">从未刷新</span>
+  </div>
+
+  <!-- Filter Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="setFilter('all',this)">全部</button>
+    <button class="tab" onclick="setFilter('image',this)">图片</button>
+    <button class="tab" onclick="setFilter('video',this)">视频</button>
+    <button class="tab" onclick="setFilter('carousel',this)">轮播</button>
+  </div>
+
+  <!-- Feed Header -->
+  <div class="feed-hd">
+    <span class="feed-hd-title">动态流</span>
+    <span class="feed-count" id="feed-count">0 条</span>
+  </div>
+
+  <!-- Error display -->
+  <div class="error-box" id="error-box" style="display:none"></div>
+
+  <!-- Feed -->
+  <div class="feed" id="feed">
+    <div class="empty">
+      <div class="empty-icon">🔑</div>
+      <h3>填入 API Token 开始</h3>
+      <p>添加 EnsembleData Token 并输入要监控的账号</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────
+const state = {
+  apiKey: localStorage.getItem('ed_token') || '',
+  accounts: JSON.parse(localStorage.getItem('ed_accounts') || '[]'),
+  userIds: JSON.parse(localStorage.getItem('ed_userids') || '{}'),
+  posts: [],
+  seen: new Set(JSON.parse(localStorage.getItem('ed_seen') || '[]')),
+  filter: 'all',
+  loading: false,
+  timer: null,
+};
+
+const API = 'https://ensembledata.com/apis';
+
+// ── Init ───────────────────────────────────────────
+document.getElementById('api-key-input').value = state.apiKey;
+if (state.apiKey) setKeyStatus('ok');
+renderTags();
+updateInterval();
+
+// ── API Key ────────────────────────────────────────
+function onKeyInput() {
+  const val = document.getElementById('api-key-input').value.trim();
+  state.apiKey = val;
+  localStorage.setItem('ed_token', val);
+  setKeyStatus(val ? 'ok' : 'idle');
+}
+
+function setKeyStatus(s) {
+  const el = document.getElementById('key-status');
+  el.className = 'key-status ' + s;
+  el.textContent = { ok: '● 已配置', err: '● 无效', idle: '● 未配置' }[s];
+}
+
+// ── Accounts ───────────────────────────────────────
+const COLORS = [
+  ['#ff2d55','#ff9f0a'],['#30d158','#0a84ff'],
+  ['#9c27b0','#ff2d55'],['#ff9f0a','#30d158'],['#0a84ff','#9c27b0'],
+];
+
+function avatarGrad(u) {
+  const c = COLORS[u.charCodeAt(0) % COLORS.length];
+  return `linear-gradient(135deg,${c[0]},${c[1]})`;
+}
+
+function renderTags() {
+  document.getElementById('tags').innerHTML = state.accounts.map(a => `
+    <div class="tag" id="tag-${a}">
+      <div class="tag-av" style="background:${avatarGrad(a)}">${a[0].toUpperCase()}</div>
+      @${a}
+      <span class="tag-rm" onclick="removeAccount('${a}')">×</span>
+    </div>`).join('');
+}
+
+async function addAccount() {
+  if (!state.apiKey) { showError('请先填入 EnsembleData API Token！', false); return; }
+  const input = document.getElementById('account-input');
+  const name = input.value.trim().replace(/^@/, '').toLowerCase();
+  if (!name || state.accounts.includes(name)) { input.value=''; return; }
+  state.accounts.push(name);
+  localStorage.setItem('ed_accounts', JSON.stringify(state.accounts));
+  input.value = '';
+  renderTags();
+  setTagLoading(name, true);
+  await fetchUserPosts(name);
+  setTagLoading(name, false);
+  renderFeed();
+}
+
+function removeAccount(name) {
+  state.accounts = state.accounts.filter(a => a !== name);
+  state.posts = state.posts.filter(p => p._username !== name);
+  localStorage.setItem('ed_accounts', JSON.stringify(state.accounts));
+  renderTags();
+  renderFeed();
+}
+
+function setTagLoading(name, loading) {
+  const el = document.getElementById('tag-' + name);
+  if (el) el.classList.toggle('tag-loading', loading);
+}
+
+// ── API Calls ──────────────────────────────────────
+async function getUserId(username) {
+  if (state.userIds[username]) return state.userIds[username];
+  const url = `${API}/instagram/user/info?username=${encodeURIComponent(username)}&token=${encodeURIComponent(state.apiKey)}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const id = data?.data?.id || data?.data?.pk;
+  if (!id) throw new Error('无法获取用户ID，账号可能不存在或为私密账号');
+  state.userIds[username] = id;
+  localStorage.setItem('ed_userids', JSON.stringify(state.userIds));
+  return id;
+}
+
+async function fetchUserPosts(username) {
+  try {
+    const userId = await getUserId(username);
+    const url = `${API}/instagram/user/posts?user_id=${userId}&depth=1&chunk_size=12&token=${encodeURIComponent(state.apiKey)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status} — 请检查 API Token 或账号名`);
+    const data = await res.json();
+
+    const items = data?.data?.items || data?.data || [];
+    if (!Array.isArray(items)) throw new Error('API返回数据格式异常');
+
+    hideError();
+    const existing = new Set(state.posts.map(p => p.id));
+    let added = 0;
+    for (const item of items) {
+      const post = normalizePost(item, username);
+      if (!existing.has(post.id)) {
+        state.posts.unshift(post);
+        added++;
+      }
+    }
+    return added;
+  } catch (e) {
+    let msg = e.message || String(e);
+    // CORS hint
+    if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('CORS')) {
+      msg = `
+        <strong>跨域（CORS）错误</strong> — 浏览器阻止了直接请求。<br>
+        解决方案：<br>
+        &nbsp;① 安装浏览器插件 <a href="https://chrome.google.com/webstore/detail/cors-unblock/lfhmikememgdcahcdlaciloancbhjino" target="_blank">CORS Unblock</a>（开发测试用）<br>
+        &nbsp;② 将此页面托管到支持后端代理的服务器（如 Cloudflare Workers、Node.js）<br>
+        &nbsp;③ 使用我们的 Python 后端方案（可切换）
+        <span id="cors-tip"></span>
+      `;
+    }
+    showError(msg, true);
+    return 0;
+  }
+}
+
+function normalizePost(item, username) {
+  const mediaType = item.media_type;
+  let type = 'image';
+  if (mediaType === 2) type = 'video';
+  else if (mediaType === 8) type = 'carousel';
+
+  const caption = item.caption?.text || '';
+  const ts = item.taken_at ? item.taken_at * 1000 : Date.now();
+
+  // thumbnail
+  let thumb = null;
+  try {
+    if (item.image_versions2?.candidates?.length)
+      thumb = item.image_versions2.candidates[0].url;
+    else if (item.carousel_media?.[0]?.image_versions2?.candidates?.length)
+      thumb = item.carousel_media[0].image_versions2.candidates[0].url;
+    else if (item.video_versions?.length)
+      thumb = item.video_versions[0].url;
+  } catch(_){}
+
+  return {
+    id: item.id || item.pk || Math.random().toString(36),
+    _username: username,
+    type,
+    caption,
+    likes: item.like_count || 0,
+    comments: item.comment_count || 0,
+    views: item.view_count || 0,
+    timestamp: ts,
+    thumb,
+    shortcode: item.code || item.shortcode || '',
+    isNew: (Date.now() - ts) < 24 * 3600 * 1000,
+  };
+}
+
+// ── Refresh ────────────────────────────────────────
+async function refreshAll() {
+  if (!state.apiKey) { showError('请先填入 EnsembleData API Token！', false); return; }
+  if (!state.accounts.length) return;
+  if (state.loading) return;
+  state.loading = true;
+  setStatus('<span class="spinner"></span>获取中…');
+
+  for (const a of state.accounts) {
+    setTagLoading(a, true);
+    await fetchUserPosts(a);
+    setTagLoading(a, false);
+  }
+
+  state.posts = state.posts.slice(0, 200);
+  renderFeed();
+  document.getElementById('last-refresh').textContent = `上次刷新：${new Date().toLocaleTimeString()}`;
+  setStatus(`监控 ${state.accounts.length} 个账号`);
+  state.loading = false;
+}
+
+function updateInterval() {
+  clearInterval(state.timer);
+  const v = parseInt(document.getElementById('interval-sel').value);
+  if (v > 0) state.timer = setInterval(refreshAll, v * 1000);
+}
+
+// ── Feed Render ────────────────────────────────────
+function setFilter(f, el) {
+  state.filter = f;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderFeed();
+}
+
+function renderFeed() {
+  const filtered = state.filter === 'all'
+    ? state.posts
+    : state.posts.filter(p => p.type === state.filter);
+
+  filtered.sort((a, b) => b.timestamp - a.timestamp);
+
+  document.getElementById('feed-count').textContent = `${filtered.length} 条`;
+
+  if (!filtered.length) {
+    document.getElementById('feed').innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">${state.accounts.length ? '📭' : '👤'}</div>
+        <h3>${state.accounts.length ? '暂无动态' : '还没有监控账号'}</h3>
+        <p>${state.accounts.length ? '点击刷新全部获取最新内容' : '在上方添加 Instagram 用户名开始监控'}</p>
+      </div>`;
+    return;
+  }
+
+  document.getElementById('feed').innerHTML = filtered.map(post => {
+    const isNew = post.isNew && !state.seen.has(post.id);
+    const postUrl = post.shortcode
+      ? `https://www.instagram.com/p/${post.shortcode}/`
+      : `https://www.instagram.com/${post._username}/`;
+
+    const typeBadge = { image: '<span class="badge b-image">图片</span>', video: '<span class="badge b-video">视频</span>', carousel: '<span class="badge b-carousel">轮播</span>' }[post.type] || '';
+
+    const thumbEl = post.thumb
+      ? `<img class="card-thumb" src="${post.thumb}" onerror="this.style.display='none'" alt=""/>`
+      : `<div class="card-thumb-ph">${post.type==='video'?'🎬':'🖼️'}</div>`;
+
+    return `
+      <a class="card${isNew?' is-new':''}" href="${postUrl}" target="_blank" onclick="markSeen('${post.id}')">
+        <div class="av" style="background:${avatarGrad(post._username)}">${post._username[0].toUpperCase()}</div>
+        <div>
+          <div class="card-meta">
+            <span class="card-user">@${post._username}</span>
+            ${typeBadge}
+            ${isNew ? '<span class="badge b-new">NEW</span>' : ''}
+          </div>
+          <div class="card-caption">${escHtml(post.caption) || '<em style="color:#444">（无文字说明）</em>'}</div>
+          <div class="card-stats">
+            <span>❤️ ${fmtNum(post.likes)}</span>
+            <span>💬 ${fmtNum(post.comments)}</span>
+            ${post.views ? `<span>▶ ${fmtNum(post.views)}</span>` : ''}
+            <span class="card-time">· ${timeAgo(post.timestamp)}</span>
+          </div>
+        </div>
+        ${thumbEl}
+      </a>`;
+  }).join('');
+}
+
+function markSeen(id) {
+  state.seen.add(id);
+  localStorage.setItem('ed_seen', JSON.stringify([...state.seen].slice(-500)));
+}
+
+// ── Helpers ────────────────────────────────────────
+function fmtNum(n) {
+  if (n >= 1e6) return (n/1e6).toFixed(1)+'M';
+  if (n >= 1000) return (n/1000).toFixed(1)+'K';
+  return n;
+}
+
+function timeAgo(ts) {
+  const s = Math.floor((Date.now()-ts)/1000);
+  if (s<60) return s+'秒前';
+  if (s<3600) return Math.floor(s/60)+'分钟前';
+  if (s<86400) return Math.floor(s/3600)+'小时前';
+  return Math.floor(s/86400)+'天前';
+}
+
+function escHtml(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function setStatus(html) {
+  document.getElementById('status-text').innerHTML = html;
+}
+
+function showError(html, isHtml) {
+  const el = document.getElementById('error-box');
+  el.style.display = 'block';
+  if (isHtml) el.innerHTML = html;
+  else el.textContent = html;
+}
+
+function hideError() {
+  document.getElementById('error-box').style.display = 'none';
+}
+
+document.getElementById('account-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addAccount();
+});
+</script>
+</body>
+</html>
